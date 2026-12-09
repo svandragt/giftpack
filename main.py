@@ -23,14 +23,13 @@ def solve(df, max_kg, max_value):
     kg = df["kg"].to_dict()
     value = df["value"].to_dict()
 
+    prob = pl.LpProblem("GiftPacking", pl.LpMinimize)
+
     # Create decision variables
     num_boxes = len(items)
     B = list(range(num_boxes))
-    x = pl.LpVariable.dicts("x", (items, B), 0, 1, pl.LpBinary)
-    y = pl.LpVariable.dicts("y", B, 0, 1, pl.LpBinary)
-
-    # Create optimization problem
-    prob = pl.LpProblem("GiftPacking", pl.LpMinimize)
+    x = prob.add_variable_dicts("x", (items, B), cat=pl.LpBinary)
+    y = prob.add_variable_dicts("y", B, cat=pl.LpBinary)
 
     # Objective: minimize number of boxes
     prob += pl.lpSum(y[b] for b in B)
@@ -49,9 +48,9 @@ def solve(df, max_kg, max_value):
         prob += y[b] >= y[b + 1]
 
     # Solve
-    prob.solve(pl.PULP_CBC_CMD(msg=False))
+    stats = prob.solve(pl.COIN_CMD(msg=False))
 
-    if prob.status != pl.LpStatusOptimal:
+    if stats.status != pl.LpSolveStatus.Optimal:
         return None, None, 0
 
     # Extract results
